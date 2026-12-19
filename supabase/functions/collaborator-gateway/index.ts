@@ -160,6 +160,21 @@ Deno.serve(async req => {
       const own=(await Promise.all(['planning','pochettes'].map(allRows))).flat().filter(r=>r.data?.kind==='entry'&&assigned(r,account.display_name));
       return reply(await pochetteNotes(db,body,{name:account.display_name,collaborator:true},new Set(own.map(r=>pocketNumber(r.data)))));
     }
+    if (action === "save_actual_time") {
+      const id = text(body.id), minutes = body.minutes;
+      if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ||
+          typeof minutes !== "number" || !Number.isSafeInteger(minutes) || minutes < 0 || minutes > 60000) {
+        fail("Durée ou intervention invalide.", 400);
+      }
+      const row = requireResult(await db.from("crm_records").select("id,module,record_key,data,updated_at")
+        .eq("workspace_key", "bosc").eq("module", "planning").eq("id", id).maybeSingle());
+      if (!row || row.data?.kind !== "entry" || !assigned(row, account.display_name)) {
+        fail("Cette intervention ne vous est pas attribuée.", 403);
+      }
+      const saved = requireResult(await db.rpc("crm_save_actual_minutes", { p_id: id, p_updated_at: row.updated_at, p_minutes: minutes }));
+      if (!saved) fail("L’intervention a changé. Actualisez le planning puis réessayez.", 409);
+      return reply({ ok: true, minutes });
+    }
     if (action === "me") return reply({ name: account.display_name });
     if (action === "logout") { requireResult(await db.from("collaborator_sessions").delete().eq("token_hash", await hash(req.headers.get("X-Collaborator-Session") || ""))); return reply({ ok: true }); }
     if (action === "read") {

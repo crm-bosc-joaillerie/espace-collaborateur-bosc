@@ -27,6 +27,10 @@ async function request(action:string, data:Record<string,any> = {}, authenticate
   return result;
 }
 
+export async function saveActualTime(id:string, minutes:number) {
+  return request("save_actual_time", { id, minutes });
+}
+
 let offlineVault:OfflineStore|undefined;
 async function offline(){
  const token=localStorage.getItem(SESSION_KEY);if(!token)throw Error('Reconnectez-vous au CRM.');
